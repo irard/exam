@@ -96,7 +96,7 @@ if ($results && $results->num_rows > 0) {
         
         // Calculate Rating (Transmute)
         // Note: Assumes transmute() is a globally accessible helper function
-        $grade = transmute($row['raw_score']); 
+        $grade = transmute($row['raw_score'], $row['max_score']);
 
         fputcsv($output, [
             $lastName,

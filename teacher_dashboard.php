@@ -65,24 +65,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit; 
     } 
  
-    // B. Bulk CSV Upload 
-    if (isset($_FILES['csv_file']) && !empty($_FILES['csv_file']['name'])) { 
-        $exam_id = (int)$_POST['exam_id']; 
-        $handle = fopen($_FILES['csv_file']['tmp_name'], "r"); 
-        fgetcsv($handle); // Skip header row 
-         
-        $stmt = $conn->prepare("INSERT INTO questions (exam_id, question_text, option_a, option_b, option_c, option_d, correct_answer, created_by) VALUES (?,?,?,?,?,?,?,?)"); 
-        $count = 0; 
-        while (($row = fgetcsv($handle, 1000, ",")) !== FALSE) { 
-            if (count($row) < 6) continue; 
-            $ans = strtoupper(trim($row[5])); 
-            $stmt->bind_param('issssssi', $exam_id, $row[0], $row[1], $row[2], $row[3], $row[4], $ans, $teacher_id); 
-            if ($stmt->execute()) $count++; 
-        } 
-        fclose($handle); 
-        $_SESSION['teacher_msg'] = "✅ Imported $count questions successfully!"; 
-        header("Location: " . $_SERVER['PHP_SELF'] . "?tab=upload-csv"); 
-        exit; 
+    // B. Bulk CSV Upload
+    if (isset($_FILES['csv_file']) && !empty($_FILES['csv_file']['name'])) {
+        $exam_id = (int)($_POST['exam_id'] ?? 0);
+        if (!is_valid_csv_upload($_FILES['csv_file'])) {
+            $_SESSION['teacher_msg'] = "❌ Upload a valid CSV file.";
+            $_SESSION['teacher_msg_type'] = "danger";
+        } else {
+            $count = import_mcq_csv($conn, $_FILES['csv_file']['tmp_name'], $exam_id, $teacher_id);
+            $_SESSION['teacher_msg'] = $count > 0
+                ? "✅ Imported $count questions successfully!"
+                : "❌ The CSV contains no valid question rows.";
+            $_SESSION['teacher_msg_type'] = $count > 0 ? "success" : "danger";
+        }
+        header("Location: " . $_SERVER['PHP_SELF'] . "?tab=upload-csv");
+        exit;
     } 
  
     // C. Update Password 
@@ -541,7 +538,7 @@ if (isset($_GET['delete_img'])) {
                                 <td><?= htmlspecialchars($r['course']) ?> - <?= htmlspecialchars($r['year_section']) ?></td> 
                                 <td><?= htmlspecialchars($r['title']) ?></td> 
                                 <td><?= $r['raw_score'] ?> / <?= $r['max_score'] ?></td> 
-                                <td><span class="badge"><?= number_format(transmute($r['raw_score']), 2) ?></span></td> 
+                                <td><span class="badge"><?= number_format(transmute($r['raw_score'], $r['max_score']), 2) ?></span></td>
                             </tr> 
                         <?php endwhile; else: ?> 
                             <tr><td colspan="5" style="text-align:center; padding:40px; color:var(--td-gray);">No student records found.</td></tr> 

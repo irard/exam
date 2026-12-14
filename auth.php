@@ -15,8 +15,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'login
     if ($u === '' || $p === '') {
         $error = "Please enter both username and password.";
     } else {
-        // SQL query remains secure and correct
-        $stmt = $conn->prepare("SELECT id, name, username, password_hash, role FROM users WHERE username = ? LIMIT 1");
+        $stmt = $conn->prepare("SELECT id, username, password_hash, role FROM users WHERE username = ? LIMIT 1");
         $stmt->bind_param('s', $u);
         $stmt->execute();
         $res = $stmt->get_result();
@@ -27,7 +26,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'login
             // Store user info in session
             $_SESSION['user'] = [
                 'id' => (int)$user['id'],
-                'name' => $user['name'],
                 'username' => $user['username'],
                 'role' => $user['role']
             ];

@@ -1,48 +1,24 @@
 <?php
-/**
- * submit_exam.php
- * Final Resilient Version - Prevents logouts during network/session jitters
- */
-
-// 1. Get attempt_id from POST immediately (the most reliable source)
-$attempt_id = (int)($_POST['attempt_id'] ?? 0); 
-
-session_start();
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/helpers.php';
-require_once __DIR__ . '/similarity.php'; 
+require_once __DIR__ . '/similarity.php';
 
-/**
- * RELIABILITY FIX: SOFT AUTHENTICATION
- * We manually verify the user instead of using require_role('student').
- * This prevents the student from being redirected to logout.php if the session blips.
- */
-if (!isset($_SESSION['user'])) {
-    // If session is lost, try to identify the student via the existing attempt record
-    $stmtVerify = $conn->prepare("SELECT student_id FROM attempts WHERE id = ? AND submitted_at IS NULL");
-    $stmtVerify->bind_param('i', $attempt_id);
-    $stmtVerify->execute();
-    $resVerify = $stmtVerify->get_result()->fetch_assoc();
-
-    if ($resVerify) {
-        $student_id = (int)$resVerify['student_id'];
-    } else {
-        // Only redirect if we truly cannot find who this is
-        redirect('login.php?error=session_lost');
-        exit();
-    }
-} else {
-    // Session is healthy
-    $student_id = (int)$_SESSION['user']['id'];
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    redirect('student_dashboard.php');
 }
 
-// Ensure the request is POST
-if ($_SERVER['REQUEST_METHOD'] !== 'POST' || $attempt_id <= 0) {
+require_role('student');
+
+$attempt_id = (int)($_POST['attempt_id'] ?? 0);
+$student_id = (int)$_SESSION['user']['id'];
+if ($attempt_id <= 0) {
     redirect('student_dashboard.php');
-    exit();
 }
 
 $answers = $_POST['answers'] ?? [];
+if (!is_array($answers)) {
+    redirect('student_dashboard.php');
+}
 $raw_score = 0;
 $needs_manual = 0;
 
@@ -82,9 +58,11 @@ if (!empty($question_ids_to_grade)) {
     $in = implode(',', array_fill(0, count($question_ids_to_grade), '?'));
     $types = str_repeat('i', count($question_ids_to_grade));
     
-    $sql = "SELECT id, type, correct_answer, answer_text FROM questions WHERE id IN ($in)";
+    $sql = "SELECT id, type, correct_answer, answer_text FROM questions WHERE exam_id = ? AND id IN ($in)";
     $stmt = $conn->prepare($sql);
-    $stmt->bind_param($types, ...$question_ids_to_grade);
+    $bind_types = 'i' . $types;
+    $bind_values = array_merge([$exam_id], $question_ids_to_grade);
+    $stmt->bind_param($bind_types, ...$bind_values);
     $stmt->execute();
     $res = $stmt->get_result();
     
@@ -95,7 +73,8 @@ if (!empty($question_ids_to_grade)) {
         $qtype = $q['type'] ?? 'mcq';
         $correct_option = $q['correct_answer'] ?? ''; 
         $correct_text = $q['answer_text'] ?? '';
-        $student_answer = trim($answers[$qid] ?? '');
+        $submitted_answer = $answers[$qid] ?? '';
+        $student_answer = is_string($submitted_answer) ? trim($submitted_answer) : '';
 
         $score = 0;
         $is_correct = 0;
@@ -153,7 +132,7 @@ if (!empty($question_ids_to_grade)) {
  */
 $percentage = ($max_score > 0) ? ($raw_score / $max_score) * 100 : 0;
 // Note: Ensure transmute() function exists in helpers.php
-$transmuted = function_exists('transmute') ? transmute($raw_score) : $raw_score; 
+$transmuted = transmute($raw_score, $max_score);
 
 $stmtU = $conn->prepare("
     UPDATE attempts

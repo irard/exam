@@ -55,6 +55,8 @@ CREATE TABLE IF NOT EXISTS attempts (
   student_id INT NOT NULL,
   selected_question_ids TEXT NOT NULL,
   raw_score INT DEFAULT NULL,
+  max_score INT DEFAULT NULL,
+  percentage DECIMAL(5,2) DEFAULT NULL,
   transmuted INT DEFAULT NULL,
   needs_manual_grading TINYINT(1) DEFAULT 0,
   started_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -64,6 +66,15 @@ CREATE TABLE IF NOT EXISTS attempts (
   CONSTRAINT fk_attempts_exam FOREIGN KEY (exam_id) REFERENCES exams(id) ON DELETE CASCADE,
   -- attempts still links to users(id) because attempts is for ALL users (teachers/admins could technically take an exam too, though student_id enforces student role)
   CONSTRAINT fk_attempts_student FOREIGN KEY (student_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS exam_resources (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  exam_id INT NOT NULL,
+  file_path VARCHAR(255) NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  INDEX (exam_id),
+  CONSTRAINT fk_exam_resources_exam FOREIGN KEY (exam_id) REFERENCES exams(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS attempt_answers (
