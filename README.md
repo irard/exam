@@ -17,7 +17,10 @@ or without answer (for manual grading):
 
 If any of the 50 selected questions in an attempt require manual grading, the attempt will be marked `needs_manual_grading` and raw/transmuted scores will be blank until teacher grades it.
 
-Setup: import schema.sql, edit db.php, deploy on PHP server. For an existing
-installation created from the previous schema, run
-`migrations/2026-12-14-add-attempt-scores-and-resources.sql` once before
-deploying this version.
+Setup: import `schema.sql` and configure `db.php`. For an existing installation
+created from the previous schema, run
+`migrations/2026-12-14-add-attempt-scores-and-resources.sql` once. To create the
+first admin, run `php bootstrap_admin.php` from an interactive terminal on the
+server after configuring the database. It prompts for a password of at least
+12 characters and refuses to run if an admin already exists. Restrict or remove
+the script after setup.
