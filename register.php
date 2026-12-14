@@ -29,7 +29,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = "All mandatory fields are required.";
         } 
         // NEW: Check if course contains ONLY letters (and spaces if allowed)
-        else if (!preg_match("/^[a-zA-Z\s]+$/", $course)) {
+        else if (!preg_match("/^[a-zA-Z\\s]+$/", $course)) {
             $error = "Course must only contain letters (no numbers or special characters).";
         } 
         else {
@@ -59,11 +59,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $hashed = password_hash($password, PASSWORD_DEFAULT);
 
             // 3a. Insert into users table (Authentication)
-            // FIX: Add 'name' column and its placeholder (?)
-            $stmt_u = $conn->prepare("INSERT INTO users (name, username, password_hash, role, created_at) VALUES (?, ?, ?, 'student', NOW())");
+            $stmt_u = $conn->prepare("INSERT INTO users (username, password_hash, role) VALUES (?, ?, 'student')");
             if ($stmt_u) {
-                // FIX: Bind $first_name to the new 'name' placeholder
-                $stmt_u->bind_param('sss', $first_name, $username, $hashed);
+                $stmt_u->bind_param('ss', $username, $hashed);
                 
                 if (!$stmt_u->execute()) $success_flag = false;
                 $user_id = $conn->insert_id;

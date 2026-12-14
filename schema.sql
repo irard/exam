@@ -7,6 +7,12 @@ CREATE TABLE IF NOT EXISTS users (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- Optional initial admin account:
+-- Generate a password hash with PHP, replace <PASSWORD_HASH>, then uncomment the INSERT:
+-- php -r "echo password_hash('replace-with-a-strong-password', PASSWORD_DEFAULT), PHP_EOL;"
+-- INSERT INTO users (username, password_hash, role)
+-- VALUES ('admin', '<PASSWORD_HASH>', 'admin');
+
 -- 2. Student Profile Table (Detailed Info)
 CREATE TABLE IF NOT EXISTS students (
     user_id INT PRIMARY KEY, -- Links directly to users(id)

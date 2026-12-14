@@ -15,19 +15,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'login
     if ($u === '' || $p === '') {
         $error = "Please enter both username and password.";
     } else {
-        // SQL query remains secure and correct
-        $stmt = $conn->prepare("SELECT id, name, username, password_hash, role FROM users WHERE username = ? LIMIT 1");
+        $stmt = $conn->prepare("SELECT u.id, u.username, u.password_hash, u.role, s.first_name, s.middle_initial, s.last_name FROM users u LEFT JOIN students s ON s.user_id = u.id WHERE u.username = ? LIMIT 1");
         $stmt->bind_param('s', $u);
         $stmt->execute();
         $res = $stmt->get_result();
         $user = $res->fetch_assoc();
-        $stmt->close(); // Close statement here
+        $stmt->close();
 
         if ($user && password_verify($p, $user['password_hash'])) {
+            $name = trim(implode(' ', array_filter([
+                $user['first_name'] ?? '',
+                $user['middle_initial'] ?? '',
+                $user['last_name'] ?? '',
+            ])));
+
             // Store user info in session
             $_SESSION['user'] = [
                 'id' => (int)$user['id'],
-                'name' => $user['name'],
+                'name' => $name !== '' ? $name : $user['username'],
                 'username' => $user['username'],
                 'role' => $user['role']
             ];
