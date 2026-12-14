@@ -6,7 +6,12 @@ if (PHP_SAPI !== 'cli') {
 
 require_once __DIR__ . '/db.php';
 
-if (!function_exists('stream_isatty') || !stream_isatty(STDIN) || !function_exists('exec')) {
+if (
+    !function_exists('stream_isatty')
+    || !stream_isatty(STDIN)
+    || (PHP_OS_FAMILY === 'Windows' && !function_exists('proc_open'))
+    || (PHP_OS_FAMILY !== 'Windows' && !function_exists('exec'))
+) {
     fwrite(STDERR, "Run this script from an interactive terminal.\n");
     exit(1);
 }
@@ -33,6 +38,40 @@ if (strlen($username) > 60) {
 }
 
 function read_hidden_password($prompt) {
+    if (PHP_OS_FAMILY === 'Windows') {
+        $ps_prompt = "'" . str_replace("'", "''", $prompt) . "'";
+        $script = '$secure = Read-Host ' . $ps_prompt . ' -AsSecureString; '
+            . '$ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure); '
+            . 'try { $plain = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr); '
+            . '[Console]::Out.Write([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($plain))) } '
+            . 'finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr) }';
+        $process = proc_open(
+            ['powershell.exe', '-NoProfile', '-Command', $script],
+            [
+                0 => ['file', 'php://stdin', 'r'],
+                1 => ['pipe', 'w'],
+                2 => ['pipe', 'w']
+            ],
+            $pipes
+        );
+        if (!is_resource($process)) {
+            fwrite(STDERR, "Unable to start PowerShell for hidden password input.\n");
+            exit(1);
+        }
+
+        $encoded = stream_get_contents($pipes[1]);
+        $error = stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        $status = proc_close($process);
+        $password = base64_decode(trim($encoded), true);
+        if ($status !== 0 || $password === false) {
+            fwrite(STDERR, "Unable to read hidden password input: " . trim($error) . "\n");
+            exit(1);
+        }
+        return $password;
+    }
+
     fwrite(STDOUT, $prompt);
     exec('stty -echo', $output, $status);
     if ($status !== 0) {

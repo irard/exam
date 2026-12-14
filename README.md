@@ -23,4 +23,6 @@ created from the previous schema, run
 first admin, run `php bootstrap_admin.php` from an interactive terminal on the
 server after configuring the database. It prompts for a password of at least
 12 characters and refuses to run if an admin already exists. Restrict or remove
-the script after setup.
+the script after setup. On Windows XAMPP, Command Prompt can run it with
+`cd /d D:\xampp\htdocs\exam-main` followed by
+`D:\xampp\php\php.exe bootstrap_admin.php` (adjust the project path if needed).
